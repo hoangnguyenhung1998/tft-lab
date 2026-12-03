@@ -82,7 +82,7 @@ jobs:
         shell: bash
         run: |
           echo "changed=$(git status --porcelain data/generated public/assets | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
-          echo "patch=$(node -e "try{const p=require('./data/generated/patch-notes.json');console.log(p.notes[0]?.patch||p.notes[0]?.title||'')}catch{console.log('')}")" >> "$GITHUB_OUTPUT"
+          echo "patch=$(node -e "try{const p=require('./data/generated/current.json');console.log(p.patch||'')}catch{console.log('')}")" >> "$GITHUB_OUTPUT"
           echo "set_name=$(node -e "const c=require('./data/generated/current.json');const fs=require('fs');const m='content/sets/'+c.setNumber+'/meta.json';const d=fs.existsSync(m)?JSON.parse(fs.readFileSync(m,'utf8')).displayName:null;console.log((d&&d.trim())||('Set '+c.setNumber))")" >> "$GITHUB_OUTPUT"
           if [ -f data/generated/SET_CHANGED ]; then
             echo "new_set=true" >> "$GITHUB_OUTPUT"
@@ -180,7 +180,7 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set-needs-review
-          delete-branch: true
+          delete-branch: false
           commit-message: "chore: sync set data (${{ steps.inspect.outputs.set_name }}, patch ${{ steps.inspect.outputs.patch }})"
           title: "chore: sync needs review (${{ steps.inspect.outputs.set_name }}, patch ${{ steps.inspect.outputs.patch }})"
           body: |
@@ -196,7 +196,7 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set
-          delete-branch: true
+          delete-branch: false
           commit-message: "chore: sync set data (${{ steps.inspect.outputs.set_name }})"
           title: "chore: sync set data (${{ steps.inspect.outputs.set_name }})"
           body: ${{ steps.inspect.outputs.body }}
