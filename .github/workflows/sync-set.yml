@@ -116,7 +116,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
+          set -eo pipefail
           npm run validate 2>&1 | tee validate.log
           npm test
 
@@ -140,7 +140,7 @@ jobs:
       # Same set, validation clean or warnings only: commit straight to the
       # default branch and redeploy.
       - name: Commit and deploy
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome == 'success'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -176,7 +176,7 @@ jobs:
       # Hard validation error with the new data: nothing was committed. Open
       # a PR so the data is visible and a human decides.
       - name: Open pull request (validation failed)
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome != 'success'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome != 'success'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set-needs-review
@@ -192,7 +192,7 @@ jobs:
 
       # New set: the data is live but the written content needs a human pass, so this stays a PR.
       - name: Open pull request (new set)
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set == 'true'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set
