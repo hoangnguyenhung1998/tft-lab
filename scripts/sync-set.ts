@@ -58,13 +58,16 @@ async function fromCdragon(): Promise<SetData> {
     throw new Error(`CDragon schema drift:\n${issues.join("\n")}\n  (see docs/cdragon-schema.md)`);
   }
   let patch = "unknown";
+  let build = "";
   try {
     const meta = (await fetchJson(CDRAGON_METADATA)) as { version?: string };
-    patch = (meta.version ?? "").split(".").slice(0, 2).join(".") || "unknown";
+    build = meta.version ?? "";
+    patch = build.split(".").slice(0, 2).join(".") || "unknown";
   } catch {
     log("  ! could not read content-metadata.json; patch=unknown");
   }
 
+  if (!/^\d+\.\d+$/.test(patch)) throw new Error("CDragon build metadata unavailable; refusing unversioned catalog");
   let entry;
   if (args.set) {
     const n = Number(args.set);
@@ -136,6 +139,13 @@ async function main() {
   }
 
   const n = data.meta.number;
+  const previousFile = path.join(GEN, "current.json");
+  const previous = fs.existsSync(previousFile) ? JSON.parse(fs.readFileSync(previousFile, "utf8")) as CurrentSet : null;
+  if (previous && n < previous.setNumber) throw new Error(`Catalog season regression: ${previous.setNumber} -> ${n}`);
+  if (!/^\d+\.\d+$/.test(data.meta.patch)) throw new Error("Catalog patch is missing or invalid");
+  for (const [kind, entries] of Object.entries({ champions: data.champions, traits: data.traits, items: data.items, augments: data.augments })) {
+    if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error(`Duplicate ${kind} IDs`);
+  }
   const assetDir = path.join(ROOT, "public", "assets", `set-${n}`);
   const publicPrefix = `/assets/set-${n}/`;
 
