@@ -58,13 +58,16 @@ async function fromCdragon(): Promise<SetData> {
     throw new Error(`CDragon schema drift:\n${issues.join("\n")}\n  (see docs/cdragon-schema.md)`);
   }
   let patch = "unknown";
+  let build = "";
   try {
     const meta = (await fetchJson(CDRAGON_METADATA)) as { version?: string };
-    patch = (meta.version ?? "").split(".").slice(0, 2).join(".") || "unknown";
+    build = meta.version ?? "";
+    patch = build.split(".").slice(0, 2).join(".") || "unknown";
   } catch {
     log("  ! could not read content-metadata.json; patch=unknown");
   }
 
+  if (!/^\d+\.\d+$/.test(patch)) throw new Error("CDragon build metadata unavailable; refusing unversioned catalog");
   let entry;
   if (args.set) {
     const n = Number(args.set);
@@ -130,12 +133,22 @@ async function main() {
       data = await fromCdragon();
     } catch (e) {
       console.error(`  ! CDragon failed: ${e instanceof Error ? e.message : e}`);
+      if (args.source || args.set || args["from-file"]) throw e;
       log("→ falling back to Data Dragon");
       data = await fromDdragon();
     }
   }
 
   const n = data.meta.number;
+  const expected = process.env.TFT_EXPECTED_SET;
+  if (expected && (!/^\d+$/.test(expected) || n !== Number(expected))) throw new Error(`Expected set ${expected}, source returned set ${n}; refusing publication`);
+  const previousFile = path.join(GEN, "current.json");
+  const previous = fs.existsSync(previousFile) ? JSON.parse(fs.readFileSync(previousFile, "utf8")) as CurrentSet : null;
+  if (previous && n < previous.setNumber) throw new Error(`Catalog season regression: ${previous.setNumber} -> ${n}`);
+  if (!/^\d+\.\d+$/.test(data.meta.patch)) throw new Error("Catalog patch is missing or invalid");
+  for (const [kind, entries] of Object.entries({ champions: data.champions, traits: data.traits, items: data.items, augments: data.augments })) {
+    if (new Set(entries.map(e => e.id)).size !== entries.length) throw new Error(`Duplicate ${kind} IDs`);
+  }
   const assetDir = path.join(ROOT, "public", "assets", `set-${n}`);
   const publicPrefix = `/assets/set-${n}/`;
 
@@ -179,6 +192,14 @@ async function main() {
   const prevSetFile = prev && prev.setNumber > 0 ? path.join(GEN, `set-${prev.setNumber}.json`) : null;
   const prevData: SetData | null = prevSetFile && fs.existsSync(prevSetFile) ? JSON.parse(fs.readFileSync(prevSetFile, "utf8")) : null;
 
+  if (prev && prevData) {
+    const history = path.join(GEN, "history", `set-${prev.setNumber}`, prev.patch);
+    if (!/^\d+\.\d+$/.test(prev.patch)) throw new Error("Invalid previous patch");
+    fs.mkdirSync(history, { recursive: true });
+    const stamp = prev.syncedAt.replace(/[^0-9TZ]/g, "-");
+    const archived = path.join(history, `${stamp}.json`);
+    if (!fs.existsSync(archived)) fs.writeFileSync(archived, JSON.stringify(prevData, null, 1));
+  }
   fs.writeFileSync(path.join(GEN, `set-${n}.json`), JSON.stringify(data, null, 1));
   const current: CurrentSet = {
     setNumber: n,

@@ -26,7 +26,7 @@
   },
   "question": {
     "type": "augment",
-    "options": ["DA_18_ElderwoodTraitAugment", "DA_18_BigGrabBag", "DA_18_FOURcing"],
+    "options": ["DA_18_ElderwoodTraitAugment", "DA_BigGrabBag", "DA_18_FOURcing"],
     "correct": "DA_18_ElderwoodTraitAugment"
   },
   "explanation": "Nature's Shelter is a trait augment for a vertical you already own, and it ships with three units: a copy of your carry, a copy of your itemised tank and a copy of Alistar. That is 3-star progress on Xayah, a 2-star Ornn already done, and the trait bonus turns your Elderwood frontline into a self-healing wall around the plants you are already placing. Fit is perfect, it does not touch your econ plan, and at 77 HP a ceiling-raiser that also raises the floor is exactly right. The only reason to refuse it would be contest, and you are the Elderwood player in this lobby.\n\nBig Grab Bag is the generic pick with the higher stats-site average because it is good for every board, and it would be a fine choice with no direction. You have a direction. FOURcing hands you a random 4-cost that probably shares no trait with your board and a scaling bonus that only pays if you itemise a unit you did not choose.",

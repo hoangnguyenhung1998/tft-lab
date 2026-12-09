@@ -18,9 +18,10 @@ on:
     - cron: "17 */6 * * *" # every 6 h, off the hour to dodge the queue
   workflow_dispatch:
     inputs:
-      count:
-        description: "Unused; present so the run can be started by hand"
+      expected_set:
+        description: "Required catalog season for this run (e.g. 19)"
         required: false
+        type: string
 
 permissions:
   contents: write
@@ -47,6 +48,8 @@ jobs:
 
       - name: Sync live set from CommunityDragon
         run: npm run sync-set
+        env:
+          TFT_EXPECTED_SET: ${{ inputs.expected_set }}
 
       - name: Sync Vietnamese game text
         run: npm run sync-augment-vi
@@ -82,7 +85,7 @@ jobs:
         shell: bash
         run: |
           echo "changed=$(git status --porcelain data/generated public/assets | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
-          echo "patch=$(node -e "try{const p=require('./data/generated/patch-notes.json');console.log(p.notes[0]?.patch||p.notes[0]?.title||'')}catch{console.log('')}")" >> "$GITHUB_OUTPUT"
+          echo "patch=$(node -e "try{const p=require('./data/generated/current.json');console.log(p.patch||'')}catch{console.log('')}")" >> "$GITHUB_OUTPUT"
           echo "set_name=$(node -e "const c=require('./data/generated/current.json');const fs=require('fs');const m='content/sets/'+c.setNumber+'/meta.json';const d=fs.existsSync(m)?JSON.parse(fs.readFileSync(m,'utf8')).displayName:null;console.log((d&&d.trim())||('Set '+c.setNumber))")" >> "$GITHUB_OUTPUT"
           if [ -f data/generated/SET_CHANGED ]; then
             echo "new_set=true" >> "$GITHUB_OUTPUT"
@@ -116,7 +119,7 @@ jobs:
         continue-on-error: true
         shell: bash
         run: |
-          set -o pipefail
+          set -eo pipefail
           npm run validate 2>&1 | tee validate.log
           npm test
 
@@ -140,7 +143,7 @@ jobs:
       # Same set, validation clean or warnings only: commit straight to the
       # default branch and redeploy.
       - name: Commit and deploy
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome == 'success'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
@@ -176,11 +179,11 @@ jobs:
       # Hard validation error with the new data: nothing was committed. Open
       # a PR so the data is visible and a human decides.
       - name: Open pull request (validation failed)
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome != 'success'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set != 'true' && steps.validate.outcome != 'success'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set-needs-review
-          delete-branch: true
+          delete-branch: false
           commit-message: "chore: sync set data (${{ steps.inspect.outputs.set_name }}, patch ${{ steps.inspect.outputs.patch }})"
           title: "chore: sync needs review (${{ steps.inspect.outputs.set_name }}, patch ${{ steps.inspect.outputs.patch }})"
           body: |
@@ -192,11 +195,11 @@ jobs:
 
       # New set: the data is live but the written content needs a human pass, so this stays a PR.
       - name: Open pull request (new set)
-        if: steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set == 'true'
+        if: github.ref_name == github.event.repository.default_branch && steps.inspect.outputs.changed != '0' && steps.inspect.outputs.new_set == 'true'
         uses: peter-evans/create-pull-request@v6
         with:
           branch: chore/sync-set
-          delete-branch: true
+          delete-branch: false
           commit-message: "chore: sync set data (${{ steps.inspect.outputs.set_name }})"
           title: "chore: sync set data (${{ steps.inspect.outputs.set_name }})"
           body: ${{ steps.inspect.outputs.body }}

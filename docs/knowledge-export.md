@@ -1,0 +1,3 @@
+# Knowledge export v1
+
+After successful deployment, read `knowledge/knowledge-manifest.json` relative to the site base URL. Resolve snapshot URLs relative to the manifest. Verify SHA-256 of the raw UTF-8 bytes, schemaVersion, season, patch and environment. Reject unknown schema versions and mismatched metadata. Only consume a snapshot listed in latestVerifiedSnapshot for the requested environment; null means unavailable. Never promote unverified data or infer Live VN from patch notes. Current export is diagnostic only, with no verified Live/PBE pointer. No meta statistics or credentials are exported. Historical catalog files remain in the repository; public historical indexing is not implemented yet.
