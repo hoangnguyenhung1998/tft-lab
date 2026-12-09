@@ -133,6 +133,7 @@ async function main() {
       data = await fromCdragon();
     } catch (e) {
       console.error(`  ! CDragon failed: ${e instanceof Error ? e.message : e}`);
+      if (args.source || args.set || args["from-file"]) throw e;
       log("→ falling back to Data Dragon");
       data = await fromDdragon();
     }
@@ -189,6 +190,14 @@ async function main() {
   const prevSetFile = prev && prev.setNumber > 0 ? path.join(GEN, `set-${prev.setNumber}.json`) : null;
   const prevData: SetData | null = prevSetFile && fs.existsSync(prevSetFile) ? JSON.parse(fs.readFileSync(prevSetFile, "utf8")) : null;
 
+  if (prev && prevData) {
+    const history = path.join(GEN, "history", `set-${prev.setNumber}`, prev.patch);
+    if (!/^\d+\.\d+$/.test(prev.patch)) throw new Error("Invalid previous patch");
+    fs.mkdirSync(history, { recursive: true });
+    const stamp = prev.syncedAt.replace(/[^0-9TZ]/g, "-");
+    const archived = path.join(history, `${stamp}.json`);
+    if (!fs.existsSync(archived)) fs.writeFileSync(archived, JSON.stringify(prevData, null, 1));
+  }
   fs.writeFileSync(path.join(GEN, `set-${n}.json`), JSON.stringify(data, null, 1));
   const current: CurrentSet = {
     setNumber: n,
