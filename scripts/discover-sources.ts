@@ -8,7 +8,7 @@ async function json(url:string) {
   return r.json();
 }
 async function main(){
-  const results:unknown[]=[];
+  const results: Record<string,unknown>[]=[];
   let versions:string[]=[];
   try { versions=await json("https://ddragon.leagueoflegends.com/api/versions.json"); } catch(e){results.push({source:"riot-versions",error:String(e)});}
   const patches=[...new Set(versions.slice(0,3).map(v=>v.split(".").slice(0,2).join(".")))];
@@ -32,5 +32,8 @@ async function main(){
   fs.mkdirSync("upstream-report",{recursive:true});
   fs.writeFileSync("upstream-report/sources.json",JSON.stringify({checkedAt:new Date().toISOString(),results},null,2));
   console.log(JSON.stringify(results,null,2));
+  const candidates=results.filter(r=>r.season===19 || (Array.isArray(r.seasons)&&r.seasons.includes("19")));
+  const summary=process.env.GITHUB_STEP_SUMMARY;
+  if(summary) fs.appendFileSync(summary,"\n## Set 19 source discovery\n\n"+(candidates.length?candidates.map(r=>`- ${r.source} / ${r.version} / ${r.environment}: candidate only, not verified`).join("\n"):"No Set 19 candidate detected.")+"\n");
 }
 void main().catch(e=>{console.error(e);process.exitCode=1;});
