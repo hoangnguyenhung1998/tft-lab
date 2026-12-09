@@ -140,6 +140,8 @@ async function main() {
   }
 
   const n = data.meta.number;
+  const expected = process.env.TFT_EXPECTED_SET;
+  if (expected && (!/^\d+$/.test(expected) || n !== Number(expected))) throw new Error(`Expected set ${expected}, source returned set ${n}; refusing publication`);
   const previousFile = path.join(GEN, "current.json");
   const previous = fs.existsSync(previousFile) ? JSON.parse(fs.readFileSync(previousFile, "utf8")) as CurrentSet : null;
   if (previous && n < previous.setNumber) throw new Error(`Catalog season regression: ${previous.setNumber} -> ${n}`);
