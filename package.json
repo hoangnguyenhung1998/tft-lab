@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run build-search && next dev",
-    "build": "npm run validate && npm run sync-augment-vi && npm run sync-comps && npm run build-search && next build",
+    "build": "npm run validate && npm run sync-augment-vi && npm run sync-comps && npm run build-search && npm run export-knowledge && next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
@@ -20,7 +20,8 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "validate:strict": "tsx scripts/validate.ts --strict",
-    "build-search": "tsx scripts/build-search-index.ts"
+    "build-search": "tsx scripts/build-search-index.ts",
+    "export-knowledge": "tsx scripts/export-knowledge.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
