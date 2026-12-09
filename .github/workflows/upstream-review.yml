@@ -1,0 +1,48 @@
+name: upstream-review
+on:
+  schedule:
+    - cron: '37 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: upstream-review
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Compare upstream without modifying local branches
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags https://github.com/HugoLacaci/tft-lab.git master
+          upstream=$(git rev-parse FETCH_HEAD)
+          base=$(git merge-base HEAD "$upstream")
+          mkdir -p upstream-report
+          git log --format='%h %s' "$base..$upstream" > upstream-report/commits.txt
+          git diff --name-status "$base" "$upstream" > upstream-report/changed-files.txt
+          git diff --name-only "$base" HEAD | sort > upstream-report/local-files.txt
+          git diff --name-only "$base" "$upstream" | sort > upstream-report/upstream-files.txt
+          comm -12 upstream-report/local-files.txt upstream-report/upstream-files.txt > upstream-report/overlap.txt
+          git show "$upstream:data/generated/current.json" > upstream-report/upstream-catalog.json
+          cp data/generated/current.json upstream-report/local-catalog.json
+          {
+            echo '## Upstream review'
+            echo "Upstream: $upstream"
+            echo "Common ancestor: $base"
+            echo "Potential overlapping files: $(wc -l < upstream-report/overlap.txt)"
+            echo 'Review artifact before cherry-picking; no automatic merge or deployment.'
+            echo '### Upstream catalog'
+            echo '~~~json'
+            cat upstream-report/upstream-catalog.json
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: upstream-review
+          path: upstream-report/
